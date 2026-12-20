@@ -1,0 +1,78 @@
+{
+  "milestone": "M1 foundation",
+  "command": "TESTCONTAINERS_RYUK_DISABLED=true MAVEN_USER_HOME=/tmp/conversation-marketplace-maven-user ./mvnw -B -ntp -Dmaven.repo.local=/tmp/conversation-marketplace-m2 -Dmarketplace.tests.host-network=true clean verify",
+  "java": "21.0.13.1",
+  "maven": "3.9.11",
+  "network_mode": "explicit loopback-only host-network workaround; normal bridge mode not validated on this host",
+  "suites": [
+    {
+      "name": "com.conversationmarketplace.ArchitectureTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "2.448"
+    },
+    {
+      "name": "com.conversationmarketplace.platform.contracts.OutboxEventTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.124"
+    },
+    {
+      "name": "com.conversationmarketplace.platform.infrastructure.config.ProductionConfigurationGuardTest",
+      "tests": "14",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.292"
+    },
+    {
+      "name": "com.conversationmarketplace.platform.api.HttpContractIT",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "9.398"
+    },
+    {
+      "name": "com.conversationmarketplace.platform.api.LocalDocumentationIT",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.681"
+    },
+    {
+      "name": "com.conversationmarketplace.platform.infrastructure.FlywayMigrationIT",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.254"
+    },
+    {
+      "name": "com.conversationmarketplace.platform.infrastructure.RedisIntegrationIT",
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.207"
+    },
+    {
+      "name": "com.conversationmarketplace.platform.infrastructure.outbox.OutboxPersistenceIT",
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.151"
+    }
+  ],
+  "tests": 50,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "artifact_sha256": "ba53833540570f17d74025e806cb9b8a08924a0b3a3cf111781eb28db34a3acd"
+}

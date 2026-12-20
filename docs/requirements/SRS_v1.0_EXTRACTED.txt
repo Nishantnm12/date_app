@@ -1,0 +1,661 @@
+SOFTWARE REQUIREMENTS
+
+Software Requirements Specification (SRS)
+
+Android-first, audio-first one-to-one conversation marketplace
+
+Version 1.0Research cut-off: 12 December 2026Prepared for: Founder and development teamStatus: Decision-ready working draft; legal and payment classification require specialist review
+
+This document is based on public-source research and founder-provided operating assumptions. It is not legal, tax, payment-regulatory or mental-health advice.
+
+Document control
+
+Field | Value
+
+Product working name | To be decided. This SRS uses “Platform” as the neutral product name.
+
+Version / date | v1.0 / 12 December 2026
+
+Status | Founding-team baseline for estimation and implementation; legal/payment decisions are explicit launch gates.
+
+Primary platform | Android mobile application; responsive web-based admin console.
+
+Initial market | India; Hindi/Hinglish first; other language clusters added only after supply validation.
+
+Primary users | 18+ customers and approved 18+ listeners; internal moderators and administrators.
+
+Core service | Private, non-recorded, one-to-one paid audio conversations between two individuals.
+
+This SRS defines what must be built and how acceptance will be judged. It does not prescribe every UI pixel or force a specific vendor. Requirements marked MUST are launch-critical; SHOULD are important but may be phased; COULD are optional. Any product change that affects payments, recording, video, direct messaging, age access or sexual-content policy requires a formal scope and compliance review.
+
+1. Introduction
+
+1.1 Purpose
+
+Specify functional, non-functional, safety, financial-ledger, operational and acceptance requirements for an adult-only marketplace that matches customers with screened listeners for paid, live, one-to-one audio conversations.
+
+1.2 Product goals
+
+Help a customer find an available listener who fits a selected conversation intent, language and preferred listening style.
+
+Enable a screened listener to set availability, accept eligible calls and see transparent earnings and payout status.
+
+Bill only for successfully connected, billable call time using server-authoritative records.
+
+Enable customers to save/rebook a listener without exposing direct contact details or enabling off-platform contact.
+
+Give operations staff tools to verify listeners, review reports, investigate fraud, reconcile payments and manage supply.
+
+1.3 Out of scope for MVP
+
+Public/group audio rooms, livestreams, social feeds, posts, virtual gifts, creator subscriptions and gamified public rankings.
+
+In-app direct messaging, file sharing, phone-number exchange, external social-handle exchange or offline meeting arrangements.
+
+Call recording, transcription, replay, searchable call content or automated diagnosis/therapy.
+
+Clinical counselling, psychotherapy, crisis response, medical advice or guarantees of emotional outcomes.
+
+Video calls at launch; iOS; international markets; multi-level referral programmes; AI voice transcription.
+
+2. Definitions and product rules
+
+Term | Definition
+
+Customer | An adult end user purchasing a live conversation.
+
+Listener | An adult who has passed platform approval, identity/age checks and training and is eligible to accept calls.
+
+Conversation intent | A customer-selected purpose or desired style for the conversation; not a clinical diagnosis.
+
+Available listener | An approved listener who has explicitly switched on availability and is not in another call or suspended.
+
+Billable duration | Time between confirmed two-party call connection and call termination, excluding ringing, setup, failed connection and unconnected time.
+
+Customer credit / call balance | A non-transferable usage balance if approved by legal and store-payment review. It is not a general-purpose wallet or a cash-out instrument.
+
+Listener earnings | A platform-maintained payable amount earned from completed eligible calls, subject to verification, fraud checks, taxes and settlement rules.
+
+Quality feedback | Post-call responses about fit, respect, reliability and whether the customer felt heard; not a clinical outcome score.
+
+Hard product boundary  The Platform is for respectful, non-sexual conversation. It is not dating, escorting, sexual entertainment, a therapy marketplace or an emergency service. Listeners must not diagnose, promise treatment, solicit money, request personal contact details or arrange in-person meetings.
+
+3. Actors, permissions and account states
+
+Actor | Permissions | Restrictions
+
+Customer | Create account; pass age gate; view listener profiles; select intent; initiate call; manage balance/payment; favourite/rebook; report/block; submit feedback; request account deletion. | Cannot view listener private contact/KYC information; cannot DM or upload media; cannot call while blocked/suspended.
+
+Listener applicant | Submit application; provide verification evidence to approved KYC flow; complete language/voice assessment and training. | Cannot go online or accept calls until approved.
+
+Approved listener | Manage display profile, voice intro, topics, availability, accept/decline calls, see call history and earnings, request payout, report/block customer. | One active call at a time; no external contact or payment solicitation; no call recording; no access to customer phone or KYC data.
+
+Moderator | Review reports, apply warnings/restrictions, view relevant metadata and case history. | No payment configuration or unrestricted access to KYC documents.
+
+Finance operator | Review settlement, payout exceptions, ledger reconciliation and refund queue. | No ability to alter call events or listener identity verification.
+
+Administrator | Manage configuration, roles, listener approval, rates, cohorts, policies, fraud rules and audit logs. | Privileged actions require MFA and are audit logged.
+
+Account states: pending verification, active customer, listener applicant, active listener, temporarily restricted, suspended, deletion requested, deleted/anonymised, and closed. State transitions must be server-controlled and logged.
+
+4. Core customer journey
+
+Open app → neutral age gate (18+) → phone OTP → accept Terms, Privacy Notice and Community Guidelines → create pseudonymous display identity.
+
+Select “what kind of conversation do I want?” → choose language/dialect and listening style → browse matching listeners or use Instant Match.
+
+Open profile → review rate per minute, language, topics, availability, verification/training badges, voice intro and quality indicators → start call.
+
+App checks balance/payment eligibility → sends call request → listener accepts → RTC session connects → server starts billable timer only after both parties are confirmed connected.
+
+During call: show elapsed time, rate and estimated remaining balance; allow mute, end, report and block; issue neutral low-balance/duration warnings.
+
+End call → server calculates duration and charge → ledger entries are committed atomically → listener earnings are credited to pending balance → customer gives short quality feedback.
+
+Customer may favourite/rebook/schedule with the same listener without exchanging direct contact details.
+
+5. Functional requirements
+
+Each requirement is independently testable. MUST requirements are part of the first production release unless explicitly marked as a legal/vendor gate.
+
+5.1 Account, authentication and age control
+
+ID | Priority | Requirement
+
+FR-ACC-001 | MUST | The app shall authenticate customers and listener applicants using a verified mobile-number OTP flow.
+
+FR-ACC-002 | MUST | The app shall require the user to confirm they are at least 18 before account creation. The app shall be configured as an adult-only social conversation app in Google Play Console, including the Restrict minor access setting where applicable.
+
+FR-ACC-003 | MUST | The platform shall record the applicable Terms, Privacy Notice and Community Guidelines version, acceptance timestamp and account ID.
+
+FR-ACC-004 | MUST | A customer phone number shall never be displayed to a listener. Listener/customer identities shall be represented by platform display names or avatars.
+
+FR-ACC-005 | MUST | The app shall provide in-app account deletion initiation and a public web deletion request path. Data deletion shall follow the published retention schedule and legal holds.
+
+FR-ACC-006 | SHOULD | The age-assurance design shall be reviewed by legal counsel and the app store policy team; a simple self-declared date of birth must not be represented as strong identity verification.
+
+5.2 Customer profile and preference capture
+
+ID | Priority | Requirement
+
+FR-CUS-001 | MUST | The customer shall be able to set a pseudonymous display name and choose an avatar.
+
+FR-CUS-002 | MUST | The customer shall choose a conversation intent before matching or calling.
+
+FR-CUS-003 | MUST | The customer shall be able to specify preferred language and, where supported, dialect/accent preference.
+
+FR-CUS-004 | MUST | The customer shall choose a preferred listening style: listen without advice, ask reflective questions, practical discussion or light/casual conversation.
+
+FR-CUS-005 | SHOULD | The customer may set a daily or weekly spending limit and receive a neutral warning before exceeding it.
+
+5.3 Listener application, verification and profile
+
+ID | Priority | Requirement
+
+FR-LIS-001 | MUST | A listener shall submit an application with age, language, availability preferences and required contact details.
+
+FR-LIS-002 | MUST | Listener identity and age verification shall be completed by an approved KYC/verification provider before the listener can accept a customer call.
+
+FR-LIS-003 | MUST | The platform shall store verification status and provider reference/token; raw KYC documents shall not be copied to general application storage unless legally necessary and protected by a documented access/retention rule.
+
+FR-LIS-004 | MUST | The listener shall complete the code-of-conduct, boundaries and safety training and pass a scenario-based assessment before approval.
+
+FR-LIS-005 | MUST | The listener shall submit a short voice introduction for moderation and approval. The intro must not include phone number, social handle, address or other off-platform contact information.
+
+FR-LIS-006 | MUST | The listener profile shall contain display name, approved languages/dialects, conversation tags, listening styles, voice intro, rate, verification status, training status and availability.
+
+FR-LIS-007 | MUST | The listener shall control available/unavailable status and availability windows. A listener in an active call shall not receive another call request.
+
+FR-LIS-008 | SHOULD | The listener shall see a transparent earnings statement showing gross eligible call earnings, adjustments, pending amount, available amount and paid amount.
+
+5.4 Discovery and matching
+
+ID | Priority | Requirement
+
+FR-MAT-001 | MUST | The platform shall filter out listeners who are unapproved, unavailable, suspended, blocked by either party, in another call or not qualified for the selected intent/language.
+
+FR-MAT-002 | MUST | The platform shall rank eligible listeners using a configurable score: intent fit, language/dialect fit, listening-style fit, availability, connection reliability, quality feedback and repeat-user preference.
+
+FR-MAT-003 | MUST | The customer shall be able to see the listener rate before initiating a call.
+
+FR-MAT-004 | MUST | The customer shall be able to start an Instant Match request when eligible listeners are available.
+
+FR-MAT-005 | MUST | If no eligible listener is available, the app shall show a clear unavailable state and optionally allow a notification request; it shall not imply that a listener is available when none is.
+
+FR-MAT-006 | SHOULD | The customer shall be able to favourite, rebook and request a scheduled call with a previously used listener without exchanging external contact details.
+
+FR-MAT-007 | MUST | A block relationship shall prevent future matching and call initiation in both directions until explicitly reversed under platform rules.
+
+5.5 Calling and session management
+
+ID | Priority | Requirement
+
+FR-CAL-001 | MUST | The platform shall create a unique session ID and a short-lived RTC token for each call request.
+
+FR-CAL-002 | MUST | A listener shall explicitly accept or decline an incoming request within a configurable response window.
+
+FR-CAL-003 | MUST | The server shall mark a call billable only after both participants have joined the RTC session and a server-side connection event is confirmed.
+
+FR-CAL-004 | MUST | Ringing, call setup, failed connection and time before both parties join shall not be billable.
+
+FR-CAL-005 | MUST | The call screen shall show call status, elapsed billable time, rate and available balance or spending limit.
+
+FR-CAL-006 | MUST | Either party shall be able to end the call at any time. The platform shall finalize session state and billing using server-side events.
+
+FR-CAL-007 | MUST | The platform shall handle temporary network drops using a configurable reconnect grace period. Billing behaviour during a disconnect shall be disclosed and consistently enforced.
+
+FR-CAL-008 | MUST | The platform shall enforce one active call per listener and shall reject duplicate or stale call-accept events.
+
+FR-CAL-009 | MUST | The platform shall not record, transcribe, store or provide playback of calls in the MVP.
+
+FR-CAL-010 | SHOULD | The platform shall expose a neutral connection-quality indicator and offer a clear retry/failure outcome.
+
+5.6 Payments, customer balance and call billing
+
+ID | Priority | Requirement
+
+FR-PAY-001 | MUST | The platform shall show the exact per-minute rate, applicable taxes/charges if presented to customers, and the expected billing basis before each call.
+
+FR-PAY-002 | MUST | The payment model shall be implemented only after written classification of the Google Play 1:1 paid-service exception and Indian payment/RBI treatment. The system shall support a replaceable billing adapter.
+
+FR-PAY-003 | MUST | Customer balances and call charges shall be maintained server-side using an immutable double-entry or equivalently auditable ledger.
+
+FR-PAY-004 | MUST | The client shall never be authoritative for payment success, customer balance, call duration, listener earnings or payout eligibility.
+
+FR-PAY-005 | MUST | The server shall use idempotency keys for payment callbacks, call settlement and refund operations to prevent duplicate credits/debits.
+
+FR-PAY-006 | MUST | The server shall stop a call at the disclosed low-balance/limit condition and shall not create a negative balance.
+
+FR-PAY-007 | MUST | A failed or unconnected call shall not create a customer charge. A call-quality dispute shall create a reviewable case and, where approved, an auditable adjustment/refund entry.
+
+FR-PAY-008 | MUST | No customer credit shall be transferable to another user or withdrawable as cash in the MVP.
+
+FR-PAY-009 | SHOULD | The app shall offer clear transaction history, receipts, refund status and payment support escalation.
+
+5.7 Listener earnings, referrals and payouts
+
+ID | Priority | Requirement
+
+FR-EAR-001 | MUST | The server shall calculate listener earnings from billable session duration and the approved rate/share configuration.
+
+FR-EAR-002 | MUST | Listener earnings shall pass through pending, available, payout-requested, paid, held and reversed states.
+
+FR-EAR-003 | MUST | The platform shall verify listener payout identity and bank/UPI details using an approved payout provider and applicable tax/compliance checks.
+
+FR-EAR-004 | MUST | Payout threshold, frequency, deductions and settlement cut-off shall be configurable and shown to listeners before accepting calls.
+
+FR-EAR-005 | MUST | The system shall detect or flag suspected fake calls, self-referrals, multiple accounts, circular transactions, abnormal session patterns and payout mismatch.
+
+FR-REF-001 | MUST | Each listener referral shall be attributed to one unique referrer and referred applicant.
+
+FR-REF-002 | MUST | Referral commission shall be awarded only after the referred listener passes verification and completes the published quality/activity milestone. Raw app installs or unverified signups shall not trigger payment.
+
+FR-REF-003 | MUST | Referral payouts shall be capped, one-level only, and audited. Self-referral and duplicate identity/device patterns shall be reviewable.
+
+FR-REF-004 | SHOULD | Customer referral credits shall be awarded only after a referred customer completes a qualifying paid transaction, subject to fraud controls.
+
+5.8 Trust, safety and moderation
+
+ID | Priority | Requirement
+
+FR-SAF-001 | MUST | The app shall require acceptance of Terms and Community Guidelines before the user can access calling.
+
+FR-SAF-002 | MUST | The app shall provide clearly labelled, separate Report and Block actions accessible from profiles and call screens.
+
+FR-SAF-003 | MUST | A report shall capture reporter, reported user, session ID if applicable, reason, free-text details, timestamp and status; it shall not require call recording.
+
+FR-SAF-004 | MUST | A block shall take effect immediately for matching and future calls; the platform shall record the block event.
+
+FR-SAF-005 | MUST | The platform shall prohibit sexual content, sexual solicitation, compensated sexual activity, harassment, threats, blackmail, doxxing, impersonation, phone/social-handle exchange, off-platform payments and in-person meeting arrangements.
+
+FR-SAF-006 | MUST | Moderators shall have a case queue with severity, SLA, evidence metadata, action history and escalation path.
+
+FR-SAF-007 | MUST | The platform shall support warning, temporary restriction, call suspension, payout hold where justified, account suspension and permanent ban, with audit history and an appeal process.
+
+FR-SAF-008 | MUST | Listeners shall be instructed not to diagnose, treat or claim to be therapists/medical professionals unless separately credentialed and the product scope is formally changed.
+
+FR-SAF-009 | MUST | A safety notice shall explain that the service is not an emergency service or clinical care. A crisis escalation protocol and verified India-specific resource list shall be approved before launch.
+
+FR-SAF-010 | SHOULD | The platform should support customer-selected spending limits and non-coercive usage reminders to reduce exploitative engagement.
+
+5.9 Admin, analytics and support
+
+ID | Priority | Requirement
+
+FR-ADM-001 | MUST | The admin console shall support role-based access with MFA for privileged roles.
+
+FR-ADM-002 | MUST | Admins shall be able to search users/listeners, view verification status, approve/reject profiles, manage topics/rates/availability and review account states.
+
+FR-ADM-003 | MUST | Finance staff shall be able to reconcile provider transactions, customer ledger, call charges, listener earnings and payouts without editing source call events.
+
+FR-ADM-004 | MUST | Moderators shall be able to review reports, apply actions, assign cases and record resolution notes.
+
+FR-ADM-005 | MUST | Every privileged action shall record actor, timestamp, target entity, before/after values and reason.
+
+FR-ANA-001 | MUST | The platform shall report installs, registration, first-call conversion, connection success, billable minutes, payer repeat rate, listener availability, listener utilisation, payout rate, complaint rate, refunds and contribution per paid minute.
+
+FR-ANA-002 | MUST | Analytics shall distinguish organic, customer referral, listener referral, campus ambassador and paid acquisition sources.
+
+FR-SUP-001 | MUST | The app shall expose a support and grievance contact route and a way to track the status of a submitted complaint.
+
+6. Business rules
+
+ID | Rule
+
+BR-001 | Only users confirmed as 18+ may create/use accounts. Listener applicants must be 18+ and verified before receiving calls.
+
+BR-002 | The initial product is one-to-one audio only. No public rooms, group calls, video, text chat or call replay in MVP.
+
+BR-003 | The customer sees the rate before call initiation. Rate changes apply only to future calls, never retroactively to a running call.
+
+BR-004 | Billing starts only after both users have joined and the server confirms the RTC connection.
+
+BR-005 | Each listener can participate in no more than one active session at a time.
+
+BR-006 | No customer or listener can force an off-platform exchange of phone number, email, social handle, address or payment.
+
+BR-007 | A listener referral reward becomes eligible only after verified onboarding and a predefined quality/activity milestone.
+
+BR-008 | No commission is paid on a raw registration, app install, self-referral or unverified identity.
+
+BR-009 | All call charges, earnings, adjustments and payouts must be traceable to immutable ledger entries.
+
+BR-010 | No recording/transcription/replay is permitted in MVP; this is also a critical condition for evaluating Google Play’s 1:1 paid-service payment exception.
+
+BR-011 | A customer may rebook a listener but cannot message or contact them outside the platform.
+
+BR-012 | Safety cases override growth or payout incentives. A serious allegation can trigger immediate temporary restrictions pending review.
+
+7. Call lifecycle and billing state machine
+
+State | Entry condition | Permitted next state(s) | Billing
+
+REQUESTED | Customer starts a call request after eligibility/balance check. | RINGING, CANCELLED, FAILED | No billing.
+
+RINGING | Listener is notified and request is active. | ACCEPTED, CANCELLED, EXPIRED, FAILED | No billing.
+
+ACCEPTED | Listener accepts; server creates RTC room/token. | CONNECTING, FAILED, CANCELLED | No billing.
+
+CONNECTING | Participants are joining RTC. | ACTIVE, FAILED, CANCELLED | No billing.
+
+ACTIVE | Both participants joined; server confirmed connection. | RECONNECTING, COMPLETED, FAILED | Billable timer runs.
+
+RECONNECTING | One/both clients disconnected within grace window. | ACTIVE, COMPLETED, FAILED | Apply the disclosed reconnect rule; do not charge disconnected unconnected time unless clearly disclosed and technically justified.
+
+COMPLETED | Either party ends normally. | SETTLED | Final bill and earnings calculated.
+
+FAILED / CANCELLED / EXPIRED | Call never became active or ended due to failure. | CLOSED | No charge if never active; active-time charge only for verified billable seconds.
+
+SETTLED | Ledger entries committed. | DISPUTED / ADJUSTED / CLOSED | Refund/adjustment is a new ledger entry, never mutation of prior entries.
+
+Implementation note: RTC provider webhooks and server events should be the source of truth for join/leave state, with signed webhook verification and idempotent processing. Client timers are display-only. Define rounding, reconnect grace and minimum balance rules before coding; expose these rules in the UI and Terms.
+
+8. Data model baseline
+
+Entity | Core fields (indicative) | Controls
+
+User | user_id, phone_hash/encrypted_phone, display_name, avatar, role_flags, age_gate_status, account_state, created_at | Phone encrypted; never returned in profile API.
+
+ListenerProfile | listener_id, user_id, languages, dialects, intents, styles, rate_config_id, voice_intro_asset_id, approval_state, training_state | KYC docs remain with provider where possible; profile changes audited.
+
+AvailabilitySlot / Presence | listener_id, slot_start/end, online_state, heartbeat_at, active_session_id | Short TTL for live presence; server-side concurrency lock.
+
+Session | session_id, customer_id, listener_id, intent_id, rate_snapshot, state, requested_at, connected_at, ended_at, billable_seconds, failure_reason | Rate snapshot immutable once request is accepted.
+
+SessionEvent | event_id, session_id, event_type, source, provider_event_id, event_time, idempotency_key | Append-only; signed provider callbacks where supported.
+
+LedgerEntry | entry_id, account_id, entry_type, amount_paise, currency, reference_type, reference_id, status, created_at | Append-only; corrections through reversal/adjustment entries.
+
+PaymentTransaction | payment_id, customer_id, provider, provider_txn_id, amount, status, webhook_payload_hash, created_at | Do not store raw card data; verify webhook signature.
+
+ListenerPayout | payout_id, listener_id, amount, provider_ref, destination_token, status, created_at, paid_at | KYC and tax rules; masked destination; immutable audit.
+
+Referral | referral_id, referrer_id, referred_user_id, source_code, milestone_state, reward_amount, fraud_state | One-level; duplicate and self-referral checks.
+
+Report / Block | case_id, reporter_id, target_id, session_id, category, severity, description, status, action_id | Restrict access to moderation roles; log every view/action.
+
+Consent / Notice | consent_id, user_id, policy_version, purpose, accepted_at, revoked_at | Versioned notice and consent history.
+
+AdminAudit | audit_id, admin_id, action, target_type, target_id, before_hash, after_hash, reason, timestamp | Tamper-evident, role-limited.
+
+9. API surface (logical)
+
+Actual route names and payload schemas may follow the developer’s conventions. Every endpoint must enforce authentication, authorisation, validation, rate limits and server-side state checks.
+
+Service | Representative operations
+
+Authentication | POST /auth/otp/request; POST /auth/otp/verify; POST /auth/logout; GET /me
+
+Customer profile | PATCH /me/profile; PATCH /me/preferences; POST /me/deletion-request
+
+Listener onboarding | POST /listener/applications; POST /listener/verification/start; GET /listener/application-status; POST /listener/training/complete
+
+Discovery | GET /listeners?intent=&language=&style=&availability=; GET /listeners/{id}; POST /listeners/{id}/favourite
+
+Calling | POST /sessions; POST /sessions/{id}/accept; POST /sessions/{id}/decline; POST /sessions/{id}/rtc-token; POST /sessions/{id}/heartbeat; POST /sessions/{id}/end
+
+Billing | GET /balance; GET /transactions; POST /payments/intent; POST /payments/webhook; POST /sessions/{id}/dispute
+
+Listener earnings | GET /listener/earnings; GET /listener/payouts; POST /listener/payout-request
+
+Safety | POST /reports; POST /blocks; DELETE /blocks/{id}; GET /support/cases/{id}
+
+Admin | GET /admin/reports; POST /admin/listeners/{id}/approve; POST /admin/cases/{id}/action; GET /admin/reconciliation
+
+10. Non-functional requirements
+
+Area | Requirement / launch target
+
+Availability | Target 99.5% monthly service availability for MVP, excluding declared maintenance and upstream provider outages; measure API and call service separately.
+
+API performance | 95th percentile under 500 ms for normal read/write API calls under the agreed pilot load, excluding third-party calls.
+
+Call setup | Target 95th percentile successful connection within 15 seconds on supported network conditions; measure by device, network and RTC provider.
+
+Reliability | Crash-free app sessions target ≥99%; failed call attempts target below 5% after excluding user cancellation and clearly logged external network loss.
+
+Scale test | Load test at least 100 simultaneous one-to-one calls before public launch; document the path and cost to scale to 1,000 concurrent calls.
+
+Security | TLS in transit; encryption at rest for sensitive data; secrets management; admin MFA; role-based least privilege; signed webhooks; dependency and vulnerability scanning.
+
+Privacy | No audio recording/transcription; no contacts/location permission by default; hide phone numbers; collect only necessary data; publish accessible privacy and deletion flows.
+
+Auditability | Money, session, KYC-status, moderation and privileged admin events must be reconstructable from logs and ledger entries.
+
+Low-end Android | Test on representative budget Android devices, constrained memory and unstable 4G; app must fail gracefully when microphone permission or network is unavailable.
+
+Localization | Hindi and English at launch; all customer-facing policies and critical safety/payment messages must be available in the launch language(s).
+
+Accessibility | Readable typography, high-contrast status labels, screen-reader labels for primary actions, no colour-only error states.
+
+These are proposed engineering acceptance targets, not claims about current system performance. The team must revise them after SDK selection and a controlled load test.
+
+11. Suggested architecture and technology boundaries
+
+Layer | Suggested implementation boundary
+
+Android client | Flutter if the developer is experienced with it; otherwise native Kotlin. One role-aware app for customer and approved listener flows to minimise early app operations.
+
+Backend | Modular API service. Separate logical modules for identity, profiles, discovery, presence, call sessions, billing ledger, listener earnings, moderation and analytics.
+
+Database | PostgreSQL as the source of truth for accounts, session snapshots, ledger entries, payouts and moderation records.
+
+Cache / presence | Redis or equivalent for short-lived presence, matchmaking queues, rate limits and active-call locks; persistent records remain in PostgreSQL.
+
+Real-time media | Managed audio RTC service (vendor selected after a proof of concept). Do not implement low-level WebRTC infrastructure for MVP.
+
+Notifications | Push notifications for incoming calls, reminders, listener availability and case updates. No messages that disclose personal contact details.
+
+KYC / payout | Use a specialist KYC provider and a payout provider that supports the platform’s exact marketplace/service-provider model.
+
+Payments | Provider abstraction with verified webhooks, idempotency and reconciliation. Implement only after Google Play and Indian regulatory classification is confirmed.
+
+Admin | Responsive web admin with separate moderator, finance and administrator roles; MFA and complete audit trail.
+
+12. Compliance, store policy and payment gates
+
+12.1 Google Play: 1:1 paid-service exception
+
+Google Play’s policy explanation says a 1:1 online paid service does not require Google Play Billing when the service is between two individuals and is not available for replay afterwards in any Play-distributed app; the session must not be recorded or made accessible for reuse. The policy lists education, coaching and specialist advisory as examples. A live paid conversation appears structurally close, but the final classification must be confirmed with Google Play policy support or qualified counsel before implementation. [R9]
+
+If the platform sells virtual currency for general digital goods, gifts, rooms, replay or other features, Google Play Billing may be required for those in-app purchases. Do not assume the 1:1 exception automatically covers every coin/wallet design. Keep billing modular and do not add replay/recording or group experiences without re-review. [R9]
+
+12.2 UGC and content safety
+
+Google Play requires UGC apps to have terms/user policies, define objectionable behaviour, conduct ongoing moderation and provide in-app reporting and blocking. The sexual-content policy prohibits sexually gratifying services and solicitation of compensated sexual acts. The Families policy says anonymous stranger-chat/social apps must not target children. Configure the app as adult-only and make report/block easy to find in every call. [R8][R10][R11]
+
+12.3 India privacy and intermediary rules
+
+The DPDP Act 2023 and Rules 2025 have phased commencement. The Gazette commencement notification is dated 13 November 2025; the principal data-fiduciary obligations and most operational rules are scheduled to commence eighteen months after publication, i.e. 13 May 2027, subject to any subsequent notification or amendment. Build notices, consent records, purpose limitation, security safeguards, deletion, grievance and data-principal request workflows now rather than retrofitting later. [R13][R14]
+
+The IT Intermediary Rules framework includes publication of policies and a grievance mechanism. The government summary describes acknowledgement within 24 hours and resolution within 15 days for specified grievances. Whether and how each provision applies depends on the platform’s legal classification and the facts; have Indian counsel map obligations and nominate the appropriate grievance contact before launch. [R15]
+
+12.4 Payments, wallet and payouts
+
+RBI’s Master Direction on Payment Aggregators was updated on 11 November 2026 and includes governance, dispute management, fraud/security, KYC, escrow and settlement provisions. Use an authorised payment/payout partner that supports the business model; do not assume the app can pool, hold or transmit funds to listeners without regulatory review. The customer usage balance should not be transferable or cash-redeemable. Obtain advice on whether the proposed credits, merchant-of-record arrangement, payout flow, GST and withholding create additional obligations. [R16]
+
+13. Safety and operations playbook
+
+Incident | Immediate system action | Operations action
+
+Sexual request / solicitation | Allow either party to end, report and block immediately; stop future matching. | Review case; warning/suspension/ban based on severity; hold related earnings only under documented terms and due process.
+
+Threat, blackmail, doxxing | End call; block; preserve relevant account/session/payment metadata. | Priority queue, escalation to designated safety lead; legal process response protocol.
+
+Listener asks for external contact/payment | Prompt user not to share; report/block controls visible. | Review listener; remove if substantiated; audit related sessions.
+
+Call quality dispute | Open dispute tied to session ID; preserve RTC connection and billing metadata. | Review whether billing reflects connected billable time; issue ledger adjustment if appropriate.
+
+Self-harm / acute crisis disclosure | Show clear notice that the app is not emergency/clinical care; provide verified resources. | Use approved escalation protocol; listeners must not attempt diagnosis or promise rescue.
+
+Suspected fake calls / referral fraud | Flag account, device/payment pattern and session graph; pause automatic rewards. | Manual review; reconcile event and ledger history; release or reverse under published terms.
+
+Because calls are not recorded, moderators will rely on user reports, account/session metadata, listener/customer history, provider connection events and voluntarily submitted descriptions. Do not claim that all calls are actively monitored. The team must disclose what it can and cannot inspect.
+
+14. Analytics events and launch dashboard
+
+Event / metric | Definition
+
+signup_completed | Adult-gated account with OTP verified and policies accepted.
+
+listener_application_submitted / approved | Supply funnel stages.
+
+listener_available_minutes | Minutes a listener is online and eligible to receive calls.
+
+match_request / match_found | Customer request and successful eligible listener selection.
+
+call_requested / accepted / connected / ended | Call funnel; all states tied to a session ID.
+
+billable_minutes | Server-computed connected duration after disclosed rounding/reconnect rules.
+
+first_paid_call_conversion | Share of new registered customers completing a first paid call within the defined window.
+
+30_day_repeat_payer_rate | Share of first-time payers with a second paid transaction within 30 days.
+
+listener_utilisation | Billable listener minutes divided by available listener minutes.
+
+contribution_per_paid_minute | Customer collection excluding applicable taxes less variable service/payout/referral/refund costs.
+
+report_rate and severe_report_rate | Reports per 1,000 sessions, separated by category/severity.
+
+refund_rate / technical_failure_rate | Share of sessions or charges reversed due to failure/complaint.
+
+source_attribution | Organic, customer referral, listener referral, campus ambassador, creator and paid acquisition.
+
+15. Acceptance criteria and test scenarios
+
+Test ID | Scenario | Pass condition
+
+AT-001 | Under-18 age input or Play-restricted minor account | Account cannot proceed into calling or listener application.
+
+AT-002 | Listener has not completed KYC/training | Listener cannot set call availability or accept a call.
+
+AT-003 | Customer calls an available listener | Only eligible, available, unblocked listener is selected; rate shown before request.
+
+AT-004 | Listener does not answer or RTC connection fails | Call closes with zero charge and no listener earnings.
+
+AT-005 | Both parties connect | Server records connected_at and begins billable timer only after confirmed connection.
+
+AT-006 | Customer balance/limit reaches threshold | Call ends or warns according to published rule; balance never becomes negative.
+
+AT-007 | Duplicate payment webhook or call-end request | Idempotent processing creates no duplicate credit, debit or earning.
+
+AT-008 | Temporary disconnection | Reconnect policy is enforced and displayed; no unintended double charge.
+
+AT-009 | Customer blocks listener during/after call | The listener is excluded from future discovery for that customer.
+
+AT-010 | User submits a safety report | Case is created with session metadata, severity and trackable status.
+
+AT-011 | Listener referral is created but referred listener is not active | No referral reward is payable.
+
+AT-012 | Listener completes approved activity milestone | One referral reward is calculated once and becomes auditable.
+
+AT-013 | Listener payout requested | Request passes KYC/threshold checks and moves through traceable payout states.
+
+AT-014 | User requests account deletion | In-app and web deletion paths work; legal/financial retention exceptions are disclosed.
+
+AT-015 | Admin changes listener rate or suspends account | Action is role-authorised and fully audit logged; active-call rate snapshot is not changed.
+
+16. Release plan
+
+Release | Included scope | Exit gate
+
+Prototype | Clickable customer discovery, listener profile and intent-matching prototype; not a production payment system. | Customer interviews and usability tests show the intent flow and rate disclosure are understood.
+
+MVP / closed beta | 18+ accounts, listener onboarding/KYC/training, discovery, intent match, 1:1 audio, server billing ledger, listener earnings/payout integration, report/block, admin console. | All MUST requirements pass; payment classification and privacy/legal review signed off; support and moderation staffed.
+
+Pilot 1.1 | Favourite/rebook, scheduled call requests, wait-time fallback, improved listener quality insights and referral milestone automation. | Repeat payer and listener retention data improve without increased safety incidents.
+
+Scale phase | Additional language clusters; optional video after safety and cost validation; further analytics and moderation automation. | Unit economics, moderation capacity and technical capacity support expansion.
+
+17. Open decisions requiring founder sign-off
+
+Decision | Recommended default | Why it must be decided
+
+Working brand / name | Not set in this SRS. | Brand, domain, trademark and app-store availability checks.
+
+First language cluster | Hindi/Hinglish first; add dialect by supply evidence. | Prevents a fragmented, empty marketplace.
+
+Call format | Audio-only MVP. | Lower network cost and reduced moderation complexity.
+
+Customer price | Run a controlled price test; do not copy competitor rates. | Willingness-to-pay and contribution per minute are unknown.
+
+Listener payout share | Set after price, tax, payment and RTC costs are modelled. | Needs sustainable and fair economics.
+
+Billing method | Billing adapter; obtain Google Play classification for 1:1 non-recorded service. | Coin/wallet design may change billing obligations.
+
+Customer balance structure | Non-transferable, non-withdrawable usage credits only if legally approved; otherwise direct per-session payment flow. | Avoid unintentionally creating a regulated stored-value product.
+
+Age assurance | 18+ only; final method approved by legal/store policy. | Age gating must be credible and consistent.
+
+Listener payout cycle | Weekly or fortnightly after provider settlement and checks. | Cash flow, payout fees and listener trust.
+
+Moderation coverage | Named safety owner with defined operating hours and on-call escalation. | Paid calls are real-time interactions; report handling cannot be an afterthought.
+
+18. Definition of done for public launch
+
+All MUST requirements implemented and test evidence stored.
+
+Google Play policy review completed for adult-only targeting, user-generated content, report/block and 1:1 paid-service/payment implementation.
+
+Indian legal/tax/payment counsel has reviewed entity role, listener contract, payment collection, payouts, customer credits, GST/withholding, privacy and intermediary obligations.
+
+Privacy policy, Terms, Community Guidelines, listener agreement, payout terms, cancellation/refund policy and account deletion pages published and versioned.
+
+KYC, listener training, incident escalation, fraud review, finance reconciliation and support ownership staffed.
+
+RTC vendor proof-of-concept and 100-concurrent-call load test completed; known limitations and costs documented.
+
+Call billing, refunds, listener earnings and payouts reconcile end-to-end with no client-authoritative financial state.
+
+No call recording, transcription, direct messaging, public rooms or external contact exchange in the release.
+
+Research sources
+
+Accessed 12 December 2026 unless a publication/update date is stated. Company disclosures are identified as self-reported; third-party install estimates are not treated as audited data.
+
+[R1] Google Play listing: Sakhi: Connect, Talk & Heal (Mehphil Technology Private Limited). Listing currently displays 100K+ downloads; updated 2 Dec 2026. https://play.google.com/store/apps/details?id=com.mehphil.sakhi
+
+[R2] Sakhi public listing details: language options, verified listeners, audio/video calls, listener topic tags and rates, coin billing, anonymity, report/block and adult-only positioning. https://play.google.com/store/apps/details?hl=en-US&id=com.mehphil.sakhi
+
+[R3] FRND FY26 results, company press release, 16 Nov 2026. Revenue, profit, MAU, time spent and creator payouts are company-reported. https://www.frnd.app/fy26-results
+
+[R4] FRND Trust & Safety page: voice verification, avatars, age-gating, video moderation, blocking/reports, matching exclusions and human moderation. Company-described controls. https://www.frnd.app/safety
+
+[R5] Economic Times / ETtech, “Rise of micro companionship”, 25 Dec 2025. Reported host earnings and market observations; treat as dated reported benchmarks. https://economictimes.indiatimes.com/tech/startups/rise-of-microcompanionship-social-media-2-0-is-changing-the-conversation/articleshow/126164875.cms
+
+[R6] Dostt Listener Terms: monetisation eligibility, training/certification, KYC, anti-fraud requirements and payout terms. https://www.dostt.in/listener-terms
+
+[R7] Dostify companion onboarding: 18+, language collection, identity/PAN verification, voice intro, platform-set rates and conduct rules. https://www.dostify.in/become-a-companion
+
+[R8] Google Play User Generated Content policy. https://support.google.com/googleplay/android-developer/answer/9876937
+
+[R9] Google Play Payments policy explanation, including the 1:1 online paid-service exception. https://support.google.com/googleplay/android-developer/answer/10281818
+
+[R10] Google Play Inappropriate Content policy, including sexual content and compensated sexual services restrictions. https://support.google.com/googleplay/android-developer/answer/9878810
+
+[R11] Google Play Families policy. Social apps centred on chatting with strangers or anonymous chat must not target children. https://support.google.com/googleplay/android-developer/answer/9893335
+
+[R12] Google Play account deletion requirement: in-app and external web request path. https://support.google.com/googleplay/android-developer/answer/13327111
+
+[R13] Gazette of India G.S.R. 843(E), 13 Nov 2025: phased commencement notification for DPDP Act 2023. https://egazette.gov.in/WriteReadData/2025/267647.pdf
+
+[R14] Gazette of India G.S.R. 846(E), Digital Personal Data Protection Rules, 2025, 13 Nov 2025. https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf
+
+[R15] PIB summary of IT Intermediary Rules 2021: due diligence and grievance redressal framework. https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=1728738&lang=2&reg=48
+
+[R16] RBI Master Direction on Regulation of Payment Aggregators, updated 11 Nov 2026. https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12896
+
+[R17] Google Play User Data policy and transparency requirements. https://support.google.com/googleplay/android-developer/answer/10144311
+
+[R18] FRND public product website and feature history. https://www.frnd.app/
+
+
+[Additional part: word/header1.xml]
+
+PRODUCT STRATEGY & ENGINEERING SPECIFICATION  |  CONFIDENTIAL WORKING DRAFT
+
+
+[Additional part: word/footer1.xml]
+
+Founder working document  •  12 December 2026  •  Page 

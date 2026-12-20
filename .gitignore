@@ -1,0 +1,9 @@
+/target/
+.env
+.env.*
+!.env.example
+/.m2/
+.idea/
+*.iml
+*.log
+*.docs
