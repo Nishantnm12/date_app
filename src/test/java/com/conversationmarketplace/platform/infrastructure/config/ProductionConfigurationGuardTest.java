@@ -35,6 +35,18 @@ class ProductionConfigurationGuardTest {
         assertThatThrownBy(() -> application.run("--spring.profiles.active=prod", "--springdoc.api-docs.enabled=true"))
                 .hasStackTraceContaining("Production API docs must be disabled");
     }
+    @Test void devAdaptersAreExcludedFromProdProfile() throws Exception {
+        for (String className : java.util.List.of(
+                "com.conversationmarketplace.identity.infrastructure.LocalSmsSender",
+                "com.conversationmarketplace.verification.infrastructure.LocalDevKycProviderAdapter",
+                "com.conversationmarketplace.listenerprofiles.infrastructure.LocalDevVoiceStorageAdapter",
+                "com.conversationmarketplace.rtc.infrastructure.LocalDevRtcProviderAdapter")) {
+            Class<?> clazz = Class.forName(className);
+            org.springframework.context.annotation.Profile profile = clazz.getAnnotation(org.springframework.context.annotation.Profile.class);
+            assertThat(profile).as(className).isNotNull();
+            assertThat(profile.value()).containsExactly("!prod");
+        }
+    }
     private MockEnvironment safe() {
         MockEnvironment environment = new MockEnvironment()
                 .withProperty("spring.jpa.hibernate.ddl-auto", "validate")

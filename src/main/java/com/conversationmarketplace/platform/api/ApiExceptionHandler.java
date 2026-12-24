@@ -1,8 +1,10 @@
 package com.conversationmarketplace.platform.api;
 
+import com.conversationmarketplace.platform.contracts.ApiProblemException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
@@ -42,13 +44,27 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(ApiProblems.create(httpStatus, code, "The request could not be processed."));
     }
 
+    @ExceptionHandler(ApiProblemException.class)
+    ResponseEntity<ProblemDetail> apiProblem(ApiProblemException exception) {
+        HttpStatus httpStatus = HttpStatus.resolve(exception.status());
+        if (httpStatus == null) {
+            httpStatus = HttpStatus.BAD_REQUEST;
+        }
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(httpStatus)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON);
+        if (exception.retryAfterSeconds() != null) {
+            builder.header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()));
+        }
+        return builder.body(ApiProblems.create(httpStatus, exception.code(), exception.safeDetail()));
+    }
+
     @ExceptionHandler(ConstraintViolationException.class)
     ResponseEntity<ProblemDetail> validationFailure(ConstraintViolationException exception) {
         return response(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Request fields are invalid.");
     }
 
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    ResponseEntity<ProblemDetail> conflict(DataIntegrityViolationException exception) {
+    @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
+    ResponseEntity<ProblemDetail> conflict(Exception exception) {
         return response(HttpStatus.CONFLICT, "CONFLICT", "The operation conflicts with existing state.");
     }
 

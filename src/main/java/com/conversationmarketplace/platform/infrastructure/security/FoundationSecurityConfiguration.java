@@ -14,19 +14,29 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableMethodSecurity
 public class FoundationSecurityConfiguration {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper mapper, Environment environment) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            ObjectMapper mapper,
+            Environment environment,
+            BearerTokenAuthenticationFilter bearerFilter) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
-                .csrf(csrf -> csrf.disable()) // No cookie or browser authentication exists in M1.
+                .csrf(csrf -> csrf.disable()) // Stateless Bearer API; browser staff BFF would add CSRF.
                 .cors(Customizer.withDefaults())
                 .formLogin(form -> form.disable()).httpBasic(basic -> basic.disable()).logout(logout -> logout.disable())
+                .addFilterBefore(bearerFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(HttpMethod.GET, "/actuator/health/liveness", "/actuator/health/readiness").permitAll();
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/policies", "/api/v1/policies/**").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/public/deletion-requests", "/api/v1/public/deletion-requests/**").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/otp/requests", "/api/v1/auth/otp/verifications", "/api/v1/auth/refresh").permitAll();
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/webhooks/kyc/**", "/api/v1/webhooks/payments/**", "/api/v1/webhooks/payouts/**", "/api/v1/webhooks/rtc/**").permitAll();
                     if (environment.acceptsProfiles(Profiles.of("local")) && !environment.acceptsProfiles(Profiles.of("prod"))) {
                         auth.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll();
                     }
