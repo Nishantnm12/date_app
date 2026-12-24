@@ -118,14 +118,22 @@ class M3ListenerOnboardingIT extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode modules = objectMapper.readTree(modulesJson);
+        assertThat(modules != null && modules.isArray())
+                .as("Expected training-modules response to be a JSON array")
+                .isTrue();
+        assertThat(modules)
+                .extracting(m -> m.path("code").asText())
+                .contains("CODE_OF_CONDUCT", "SAFETY_AND_NON_CLINICAL");
+
         for (JsonNode m : modules) {
+            String moduleId = requireTextField(m, "id", "training module");
             mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/training-completions")
                             .header("Authorization", "Bearer " + applicantJwt)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"moduleId\":\"" + m.get("id").asText() + "\"}"))
+                            .content("{\"moduleId\":\"" + moduleId + "\"}"))
                     .andExpect(status().isCreated());
         }
-        String assessmentId = modules.get(1).get("assessments").get(0).get("id").asText();
+        String assessmentId = extractFirstAvailableAssessmentId(modules);
         String attemptJson = mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/assessment-attempts")
                         .header("Authorization", "Bearer " + applicantJwt)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -133,11 +141,14 @@ class M3ListenerOnboardingIT extends IntegrationTestSupport {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         JsonNode attempt = objectMapper.readTree(attemptJson);
-        String attemptId = attempt.get("id").asText();
-        String q1Id = attempt.get("questions").get(0).get("id").asText();
-        String q1Right = attempt.get("questions").get(0).get("options").get(1).get("id").asText();
-        String q2Id = attempt.get("questions").get(1).get("id").asText();
-        String q2Right = attempt.get("questions").get(1).get("options").get(0).get("id").asText();
+        String attemptId = requireTextField(attempt, "id", "assessment attempt");
+        JsonNode questions = requireArrayWithMinSize(attempt, "questions", 2, "assessment attempt");
+        JsonNode q1 = questions.get(0);
+        JsonNode q2 = questions.get(1);
+        String q1Id = requireTextField(q1, "id", "question 1");
+        String q1Right = requireTextField(requireArrayWithMinSize(q1, "options", 2, "question 1").get(1), "id", "question 1 option 2");
+        String q2Id = requireTextField(q2, "id", "question 2");
+        String q2Right = requireTextField(requireArrayWithMinSize(q2, "options", 1, "question 2").get(0), "id", "question 2 option 1");
         mvc.perform(post("/api/v1/me/assessment-attempts/" + attemptId + "/submission")
                         .header("Authorization", "Bearer " + applicantJwt)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -316,6 +327,48 @@ class M3ListenerOnboardingIT extends IntegrationTestSupport {
         onboardingService.completeOnboarding(user.id());
         roleAuthorizationContract.assignDefaultCustomerRole(user.id());
         return user.id();
+    }
+
+    private static String extractFirstAvailableAssessmentId(JsonNode modules) {
+        assertThat(modules != null && modules.isArray())
+                .as("Expected training modules response to be a non-null JSON array")
+                .isTrue();
+        for (JsonNode module : modules) {
+            if (module == null || !module.isObject()) {
+                continue;
+            }
+            JsonNode assessments = module.get("assessments");
+            if (assessments == null || !assessments.isArray() || assessments.isEmpty()) {
+                continue;
+            }
+            JsonNode assessment = assessments.get(0);
+            String assessmentId = requireTextField(assessment, "id", "assessment in module " + module.path("code").asText("unknown"));
+            UUID.fromString(assessmentId);
+            return assessmentId;
+        }
+        throw new AssertionError("No training assessment found in any returned training module: " + modules);
+    }
+
+    private static JsonNode requireArrayWithMinSize(JsonNode parent, String fieldName, int minSize, String context) {
+        assertThat(parent != null && parent.isObject())
+                .as("Expected JSON object for %s", context)
+                .isTrue();
+        JsonNode array = parent.get(fieldName);
+        assertThat(array != null && array.isArray() && array.size() >= minSize)
+                .as("Expected array '%s' with at least %d item(s) in %s, got: %s", fieldName, minSize, context, parent)
+                .isTrue();
+        return array;
+    }
+
+    private static String requireTextField(JsonNode node, String fieldName, String context) {
+        assertThat(node != null && node.isObject())
+                .as("Expected JSON object for %s", context)
+                .isTrue();
+        JsonNode value = node.get(fieldName);
+        assertThat(value != null && value.isTextual() && !value.asText().isBlank())
+                .as("Expected non-blank textual field '%s' in %s, got: %s", fieldName, context, node)
+                .isTrue();
+        return value.asText();
     }
 
     private String issueJwt(UUID userId, String scope, boolean mfaVerified) {

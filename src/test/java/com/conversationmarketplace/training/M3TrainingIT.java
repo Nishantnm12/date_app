@@ -59,14 +59,18 @@ class M3TrainingIT extends IntegrationTestSupport {
         String modulesJson = mvc.perform(get("/api/v1/me/listener-applications/" + appId + "/training-modules")
                         .header("Authorization", "Bearer " + applicantJwt))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
                 .andReturn().getResponse().getContentAsString();
         assertThat(modulesJson).doesNotContain("isCorrect").doesNotContain("correct");
 
         JsonNode modules = objectMapper.readTree(modulesJson);
-        String conductModuleId = modules.get(0).get("id").asText();
-        String safetyModuleId = modules.get(1).get("id").asText();
-        String assessmentId = modules.get(1).get("assessments").get(0).get("id").asText();
+        assertThat(modules != null && modules.isArray())
+                .as("Expected training-modules response to be a JSON array")
+                .isTrue();
+
+        JsonNode conductModule = findModuleByCodeAndVersion(modules, "CODE_OF_CONDUCT", "1.0");
+        JsonNode safetyModule = findModuleByCodeAndVersion(modules, "SAFETY_AND_NON_CLINICAL", "1.0");
+        String conductModuleId = requireTextField(conductModule, "id", "CODE_OF_CONDUCT module");
+        String assessmentId = extractSingleAssessmentId(safetyModule);
 
         // Cannot start assessment before completing its module
         mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/assessment-attempts")
@@ -76,17 +80,15 @@ class M3TrainingIT extends IntegrationTestSupport {
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("TRAINING_MODULE_NOT_COMPLETED"));
 
-        // Complete both required modules
-        mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/training-completions")
-                        .header("Authorization", "Bearer " + applicantJwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"moduleId\":\"" + conductModuleId + "\"}"))
-                .andExpect(status().isCreated());
-        mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/training-completions")
-                        .header("Authorization", "Bearer " + applicantJwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"moduleId\":\"" + safetyModuleId + "\"}"))
-                .andExpect(status().isCreated());
+        // Complete all active required modules
+        for (JsonNode module : modules) {
+            String moduleId = requireTextField(module, "id", "training module");
+            mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/training-completions")
+                            .header("Authorization", "Bearer " + applicantJwt)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"moduleId\":\"" + moduleId + "\"}"))
+                    .andExpect(status().isCreated());
+        }
 
         // Attempt 1: fail with wrong answer -> score 50%, status FAILED
         String attempt1Json = mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/assessment-attempts")
@@ -157,6 +159,125 @@ class M3TrainingIT extends IntegrationTestSupport {
                         .content("{\"version\":\"1.1\",\"title\":\"Code of Conduct v1.1\",\"contentMarkdown\":\"Updated rules\",\"deactivatePriorVersions\":false,\"reason\":\"Annual refresh\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.version").value("1.1"));
+    }
+
+    @Test
+    void seededTrainingModulesExposeAssessmentsOnlyOnSafetyModuleAndEnforcePrerequisites() throws Exception {
+        UUID applicantId = createActiveUser("+919844444403");
+        String applicantJwt = issueJwt(applicantId, AuthenticatedPrincipal.SCOPE_MARKETPLACE, false);
+        UUID appId = createDraftApplication(applicantId);
+
+        String modulesJson = mvc.perform(get("/api/v1/me/listener-applications/" + appId + "/training-modules")
+                        .header("Authorization", "Bearer " + applicantJwt))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode modules = objectMapper.readTree(modulesJson);
+        assertThat(modules != null && modules.isArray())
+                .as("Expected training-modules response to be a JSON array")
+                .isTrue();
+
+        // 1. Both seeded training modules are returned
+        JsonNode conductModule = findModuleByCodeAndVersion(modules, "CODE_OF_CONDUCT", "1.0");
+        JsonNode safetyModule = findModuleByCodeAndVersion(modules, "SAFETY_AND_NON_CLINICAL", "1.0");
+
+        // 2 & 3. Modules without assessments return an empty assessments array
+        JsonNode conductAssessments = conductModule.get("assessments");
+        assertThat(conductAssessments != null && conductAssessments.isArray() && conductAssessments.isEmpty())
+                .as("Expected CODE_OF_CONDUCT module to have an empty assessments array, got: %s", conductModule)
+                .isTrue();
+
+        // 2 & 4. Seeded assessment is associated with SAFETY_AND_NON_CLINICAL and exposes a valid assessment ID
+        String assessmentId = extractSingleAssessmentId(safetyModule);
+
+        // 6. Prerequisite enforcement: cannot start assessment or satisfy training prerequisite before completion
+        assertThat(trainingContract.hasCompletedAllRequiredTrainingAndAssessments(appId)).isFalse();
+        mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/assessment-attempts")
+                        .header("Authorization", "Bearer " + applicantJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assessmentId\":\"" + assessmentId + "\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("TRAINING_MODULE_NOT_COMPLETED"));
+
+        // Complete all active modules; prerequisite remains unsatisfied until assessment is passed
+        for (JsonNode module : modules) {
+            String moduleId = requireTextField(module, "id", "training module");
+            mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/training-completions")
+                            .header("Authorization", "Bearer " + applicantJwt)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"moduleId\":\"" + moduleId + "\"}"))
+                    .andExpect(status().isCreated());
+        }
+        assertThat(trainingContract.hasCompletedAllRequiredTrainingAndAssessments(appId)).isFalse();
+
+        // 5. Assessment attempt can be started and submitted successfully
+        String attemptJson = mvc.perform(post("/api/v1/me/listener-applications/" + appId + "/assessment-attempts")
+                        .header("Authorization", "Bearer " + applicantJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assessmentId\":\"" + assessmentId + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode attempt = objectMapper.readTree(attemptJson);
+        String attemptId = requireTextField(attempt, "id", "assessment attempt");
+        JsonNode questions = requireArrayWithMinSize(attempt, "questions", 2, "assessment attempt");
+        JsonNode q1 = questions.get(0);
+        JsonNode q2 = questions.get(1);
+        String q1Id = requireTextField(q1, "id", "question 1");
+        String q1RightOpt = requireTextField(requireArrayWithMinSize(q1, "options", 2, "question 1").get(1), "id", "question 1 option 2");
+        String q2Id = requireTextField(q2, "id", "question 2");
+        String q2RightOpt = requireTextField(requireArrayWithMinSize(q2, "options", 1, "question 2").get(0), "id", "question 2 option 1");
+
+        mvc.perform(post("/api/v1/me/assessment-attempts/" + attemptId + "/submission")
+                        .header("Authorization", "Bearer " + applicantJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"answers\":[{\"questionId\":\"" + q1Id + "\",\"selectedOptionId\":\"" + q1RightOpt + "\"},{\"questionId\":\"" + q2Id + "\",\"selectedOptionId\":\"" + q2RightOpt + "\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PASSED"))
+                .andExpect(jsonPath("$.scorePercent").value(100));
+
+        assertThat(trainingContract.hasCompletedAllRequiredTrainingAndAssessments(appId)).isTrue();
+    }
+
+    private static JsonNode findModuleByCodeAndVersion(JsonNode modules, String code, String version) {
+        for (JsonNode module : modules) {
+            if (module != null && module.isObject()
+                    && code.equals(module.path("code").asText())
+                    && version.equals(module.path("version").asText())) {
+                return module;
+            }
+        }
+        throw new AssertionError("Expected training module code=" + code + " version=" + version + " in: " + modules);
+    }
+
+    private static String extractSingleAssessmentId(JsonNode module) {
+        JsonNode assessments = module.get("assessments");
+        assertThat(assessments != null && assessments.isArray() && !assessments.isEmpty())
+                .as("Expected non-empty assessments array for module %s, got: %s", module.path("code").asText("unknown"), module)
+                .isTrue();
+        String assessmentId = requireTextField(assessments.get(0), "id", "assessment in module " + module.path("code").asText("unknown"));
+        UUID.fromString(assessmentId);
+        return assessmentId;
+    }
+
+    private static JsonNode requireArrayWithMinSize(JsonNode parent, String fieldName, int minSize, String context) {
+        assertThat(parent != null && parent.isObject())
+                .as("Expected JSON object for %s", context)
+                .isTrue();
+        JsonNode array = parent.get(fieldName);
+        assertThat(array != null && array.isArray() && array.size() >= minSize)
+                .as("Expected array '%s' with at least %d item(s) in %s, got: %s", fieldName, minSize, context, parent)
+                .isTrue();
+        return array;
+    }
+
+    private static String requireTextField(JsonNode node, String fieldName, String context) {
+        assertThat(node != null && node.isObject())
+                .as("Expected JSON object for %s", context)
+                .isTrue();
+        JsonNode value = node.get(fieldName);
+        assertThat(value != null && value.isTextual() && !value.asText().isBlank())
+                .as("Expected non-blank textual field '%s' in %s, got: %s", fieldName, context, node)
+                .isTrue();
+        return value.asText();
     }
 
     private UUID createDraftApplication(UUID userId) {
